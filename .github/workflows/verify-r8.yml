@@ -1,0 +1,57 @@
+name: WeGig Android R8 verification
+on:
+  push:
+    branches:
+      - work/2026-12-11-r8-runner
+
+permissions:
+  contents: read
+
+jobs:
+  release-dex:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      WEGIG_ANDROID_R8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android build tools
+        run: sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install expo prebuild --platform android --no-install
+      - name: Verify configuration and build
+        working-directory: android
+        run: |
+          grep -Fx 'android.enableMinifyInReleaseBuilds=true' gradle.properties
+          grep -F 'proguard-android-optimize.txt' app/build.gradle
+          bash gradlew --no-daemon --console=plain :app:bundleRelease
+      - name: Measure release DEX
+        run: |
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          baseline = 49_932_732
+          bundle, = Path("android/app/build/outputs/bundle/release").glob("*.aab")
+          mapping = Path("android/app/build/outputs/mapping/release/mapping.txt")
+          assert mapping.is_file() and mapping.stat().st_size
+          with ZipFile(bundle) as archive:
+              dex = [entry for entry in archive.infolist()
+                     if "/dex/" in entry.filename and entry.filename.endswith(".dex")]
+          assert dex
+          total = sum(entry.file_size for entry in dex)
+          print(f"Build 28: {baseline:,} uncompressed DEX bytes")
+          print(f"R8 release: {total:,} bytes across {len(dex)} DEX files")
+          print(f"DEX byte reduction: {100 * (baseline - total) / baseline:.1f}%")
+          print("R8 mapping file generated.")
+          PY

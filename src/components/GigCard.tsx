@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  Platform,
   Pressable,
   Text,
   StyleSheet,
@@ -19,6 +20,8 @@ import { parseYmdToUtcDate } from "../lib/date";
 type GigCardVariant =
   | "row"
   | "poster";
+
+const artworkCachePolicy = Platform.OS === "android" ? "disk" : "memory-disk";
 
 const HAPTICS_KEY =
   "wegig.hapticsEnabled";
@@ -465,7 +468,7 @@ export function GigCard({
                   styles.posterImage
                 }
                 contentFit="cover"
-                cachePolicy="memory-disk"
+                cachePolicy={artworkCachePolicy}
                 transition={120}
               />
             ) : (
@@ -610,7 +613,7 @@ export function GigCard({
               styles.rowImage
             }
             contentFit="cover"
-            cachePolicy="memory-disk"
+            cachePolicy={artworkCachePolicy}
             transition={120}
           />
         ) : (

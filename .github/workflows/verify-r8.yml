@@ -26,7 +26,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android build tools
-        run: sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;35.0.0 build-tools;36.0.0 ndk;27.1.12297006 cmake;3.22.1'
       - run: npm ci --no-audit --no-fund
       - run: npx --no-install expo prebuild --platform android --no-install
       - name: Verify configuration and build
